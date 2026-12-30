@@ -1,0 +1,19 @@
+name: Fork Image
+
+# Builds, tests and publishes the image of a fork tag, such as pxldi-0.18.1-1.
+on:
+  push:
+    tags:
+      - 'pxldi-*'
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      tag: ${{ github.ref_name }}
