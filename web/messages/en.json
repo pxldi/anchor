@@ -3628,7 +3628,7 @@
   "@navTagOrderCustom": {
     "description": "Choice in the Sort tags menu: the order the person set by dragging tags. Short."
   },
-  "navTagOrderName": "Name A–Z",
+  "navTagOrderName": "Name, A to Z",
   "@navTagOrderName": {
     "description": "Choice in the Sort tags menu: alphabetical by name. Short."
   },
