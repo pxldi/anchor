@@ -23,6 +23,19 @@ Anchor focuses on speed, privacy, simplicity, and reliability across mobile and 
 
 </div>
 
+## About This Fork
+
+This is a fork of [ZhFahim/anchor](https://github.com/ZhFahim/anchor), built for my own server. It follows upstream's `main` and changes the web app:
+
+- **Custom order** - Drag notes and tags into your own order. This is [bl4ckh4nd's upstream pull request](https://github.com/ZhFahim/anchor/pull/270), which upstream has not merged yet.
+- **Faster boards** - Cards far off screen drop their contents, and the board no longer loads every note it shows before you open one.
+
+The phone apps are upstream's. They work with this server, but they don't know the custom order.
+
+Images are at `ghcr.io/pxldi/anchor`, tagged `pxldi-<upstream version>-<build>`. Pushing such a tag builds one. Report problems with this fork here, not upstream.
+
+**Merging upstream:** the migration `20261211120000_note_and_tag_positions` exists only here. If upstream adds the same columns in a migration of its own, delete the one from this fork, and before starting the new image run `prisma migrate resolve --applied <upstream's migration>` against a database that already has the columns.
+
 ## Screenshots
 
 <div align="center">

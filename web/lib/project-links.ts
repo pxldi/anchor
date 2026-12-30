@@ -1,6 +1,7 @@
 /** Where Anchor lives outside the app. */
 export const PROJECT_LINKS = {
-  github: "https://github.com/ZhFahim/anchor",
+  // The source of this build: the AGPL asks a server to offer it.
+  github: "https://github.com/pxldi/anchor",
   discord: "https://discord.gg/sAfqjy8EYK",
   googlePlay:
     "https://play.google.com/store/apps/details?id=com.zhfahim.anchor",
