@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { DURATION } from "@/lib/design/tokens";
 
 const HOLD_TOLERANCE = 8;
 
@@ -32,7 +33,7 @@ export function useHoldRing(selector: string, isEnabled = true) {
       const onMove = (e: TouchEvent) => {
         const touch = e.touches[0];
         if (!touch) return;
-        const isArming = performance.now() - startedAt < 250;
+        const isArming = performance.now() - startedAt < DURATION.longPress;
         const distance = Math.hypot(
           touch.clientX - start.clientX,
           touch.clientY - start.clientY,

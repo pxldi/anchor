@@ -17,6 +17,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import * as React from "react";
+import { DURATION } from "@/lib/design/tokens";
 import { prefersReducedMotion } from "@/lib/motion";
 import { suppressNextClick } from "@/lib/suppress-click";
 import type { Note } from "../types";
@@ -50,8 +51,9 @@ interface DragState {
 const GROUP_PREFIX = "group:";
 
 // After cards change places, a different card can land under a still pointer.
-// Wait for the pointer to move before the next change, and further still
-// before undoing the last one, or two orders can take turns forever.
+// Wait for the pointer to move before the next change. Undoing the last one
+// takes a longer move, and one that doesn't carry on the way the pointer was
+// going, or two orders take turns all along the drag.
 const SETTLE_DISTANCE = 6;
 const SWAP_BACK_DISTANCE = 32;
 
@@ -61,16 +63,25 @@ const orderKey = (order: Record<string, string[]>) =>
     .join("|");
 export const groupDropId = (key: string) => `${GROUP_PREFIX}${key}`;
 
-// Notes win over the group box they sit in; the gaps fall back to the nearest card.
+const isGroupId = (id: UniqueIdentifier) => String(id).startsWith(GROUP_PREFIX);
+
+// The card under the pointer, or the nearest one from a gap. A group itself
+// only counts while it is empty: a drop on it goes to the end of its list.
 const collide: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
-  if (hits.length) {
-    const cards = hits.filter(
-      (hit) => !String(hit.id).startsWith(GROUP_PREFIX),
-    );
-    return cards.length ? cards : hits;
-  }
-  return closestCenter(args);
+  const cards = hits.filter((hit) => !isGroupId(hit.id));
+  if (cards.length) return cards;
+  const isInEmptyGroup = args.droppableContainers.some(
+    ({ id, data }) =>
+      data.current?.isEmpty && hits.some((hit) => hit.id === id),
+  );
+  if (isInEmptyGroup) return hits;
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(
+      ({ id }) => !isGroupId(id),
+    ),
+  });
 };
 
 // Scroll only right at the edges: the default fifth of the screen starts
@@ -92,6 +103,8 @@ export function useBoardDrag(
   const touchedRef = React.useRef(false);
   const lastMove = React.useRef<{
     delta: { x: number; y: number };
+    /** The way the pointer went to make the change. */
+    heading: { x: number; y: number };
     before: string;
   } | null>(null);
   const startPoint = React.useRef<{ x: number; y: number } | null>(null);
@@ -110,6 +123,7 @@ export function useBoardDrag(
         if (state)
           lastMove.current = {
             delta: { ...lastDelta.current },
+            heading: { x: 0, y: 0 },
             before: orderKey(state.order),
           };
         setHasZones(true);
@@ -121,7 +135,7 @@ export function useBoardDrag(
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
+      activationConstraint: { delay: DURATION.longPress, tolerance: 8 },
     }),
   );
 
@@ -205,12 +219,23 @@ export function useBoardDrag(
       [to]: nextTarget,
     };
     const last = lastMove.current;
+    const heading = {
+      x: delta.x - (last?.delta.x ?? 0),
+      y: delta.y - (last?.delta.y ?? 0),
+    };
     if (last) {
-      const moved = Math.hypot(delta.x - last.delta.x, delta.y - last.delta.y);
+      const moved = Math.hypot(heading.x, heading.y);
+      if (moved < SETTLE_DISTANCE) return;
+      const isOnward =
+        heading.x * last.heading.x + heading.y * last.heading.y > 0;
       const isSwapBack = orderKey(order) === last.before;
-      if (moved < (isSwapBack ? SWAP_BACK_DISTANCE : SETTLE_DISTANCE)) return;
+      if (isSwapBack && (isOnward || moved < SWAP_BACK_DISTANCE)) return;
     }
-    lastMove.current = { delta: { ...delta }, before: orderKey(state.order) };
+    lastMove.current = {
+      delta: { ...delta },
+      heading,
+      before: orderKey(state.order),
+    };
     reorder.prepareMotion();
     setDrag({ ...state, order });
   };

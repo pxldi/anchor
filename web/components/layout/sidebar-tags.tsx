@@ -46,6 +46,7 @@ import {
 import { type TagOrder, usePreferencesStore } from "@/features/preferences";
 import { REORDER_MUTATION_KEY } from "@/features/sync";
 import { setTagPositions, type Tag, useTagOrder } from "@/features/tags";
+import { DURATION } from "@/lib/design/tokens";
 import { suppressNextClick } from "@/lib/suppress-click";
 import { useHoldRing } from "@/lib/use-hold-ring";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,7 @@ export function SortableTags({
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
+      activationConstraint: { delay: DURATION.longPress, tolerance: 8 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
