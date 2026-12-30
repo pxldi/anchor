@@ -516,6 +516,8 @@ export function SelectionToolbar({
     const onKey = (e: KeyboardEvent) => {
       // Radix prevents the Esc that closed the colors; the bar stays then.
       if (e.key === "Escape" && !e.defaultPrevented) {
+        // This Esc is for the bar, the next one for the note.
+        if (followsScroll) e.preventDefault();
         followsScroll = false;
         setPlace(null);
       }

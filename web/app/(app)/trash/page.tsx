@@ -17,6 +17,7 @@ import {
   permanentDeleteNote,
   restoreNote,
 } from "@/features/notes/api";
+import type { CardMenuItem } from "@/features/notes/components/card-menu";
 import {
   NoSearchResults,
   NoteListActions,
@@ -25,6 +26,10 @@ import {
   NotesBoard,
   NotesBoardSkeleton,
 } from "@/features/notes/components/notes-board";
+import {
+  notesMeantBy,
+  useCardShortcuts,
+} from "@/features/notes/hooks/use-card-shortcuts";
 import { useNoteList } from "@/features/notes/hooks/use-note-list";
 import { useRefreshNotes } from "@/features/notes/hooks/use-refresh-notes";
 import {
@@ -135,6 +140,30 @@ export default function TrashPage() {
     [restoreNotes, t],
   );
 
+  const askToDelete = (targets: Note[]) =>
+    setPendingDelete({ ids: targets.map((n) => n.id) });
+  useCardShortcuts(list, { onTrash: askToDelete });
+  const menuItems = (noteId: string): CardMenuItem[] => {
+    const targets = notesMeantBy(list, noteId);
+    if (!targets.length) return [];
+    return [
+      {
+        key: "restore",
+        label: t("trashRestore"),
+        icon: <RotateCcw aria-hidden />,
+        onSelect: () => restore.mutate(targets.map((n) => n.id)),
+      },
+      {
+        key: "forever",
+        label: t("trashDeletePermanently"),
+        icon: <Trash2 aria-hidden />,
+        tone: "danger",
+        startsGroup: true,
+        onSelect: () => askToDelete(targets),
+      },
+    ];
+  };
+
   const hasNotes = notes.length > 0;
   const chosenIds = list.chosen.map((n) => n.id);
   const deleteCount = pendingDelete?.ids.length ?? 0;
@@ -189,6 +218,7 @@ export default function TrashPage() {
             picked={list.picked}
             onPick={list.onPick}
             renderActions={renderActions}
+            menuItems={menuItems}
             dateLabel={timeLeft}
             groups={[{ key: "all", notes: list.shown }]}
           />

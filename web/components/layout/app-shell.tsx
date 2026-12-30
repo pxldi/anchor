@@ -5,11 +5,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Toaster } from "@/components/ui/toast";
-import { usePreferencesStore } from "@/features/preferences";
+import { usePreferencesStore, useShortcut } from "@/features/preferences";
 import { useOnlineStatus, useSync, useWarnWhenUnsaved } from "@/features/sync";
 import { useTrackPageChanges } from "@/lib/app-history";
 import { findNewNoteButton, rememberNewNoteButton } from "@/lib/morph";
-import { hasShortcutKey } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { PageTransition } from "./page-transition";
 import { useShellStore } from "./shell-store";
@@ -28,61 +27,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const drawerRef = React.useRef<HTMLDivElement>(null);
   const drawerOpener = React.useRef<HTMLElement | null>(null);
 
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      // Read-only note text (.ql-editor) takes focus too.
-      const typing = (e.target as HTMLElement)?.closest?.(
-        "input, textarea, select, [contenteditable='true'], .ql-editor",
-      );
-      const mod = e.metaKey || e.ctrlKey;
-      const inDialog = !!document.querySelector(
-        "[role=dialog], [role=alertdialog], [role=menu]",
-      );
-      if (mod && e.key === "\\") {
-        e.preventDefault();
-        setUI(
-          "sidebarCollapsed",
-          !usePreferencesStore.getState().ui.sidebarCollapsed,
-        );
-        return;
-      }
-      if (
-        hasShortcutKey(e) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "k" &&
-        !inDialog
-      ) {
-        // SearchField handles Ctrl K itself.
-        const field = document.querySelector<HTMLInputElement>(
-          "main input[type=search]",
-        );
-        if (field?.closest("[data-search-field]")) return;
-        e.preventDefault();
-        if (field) {
-          field.focus();
-          field.select();
-        } else router.push("/notes?search");
-        return;
-      }
-      if (
-        !typing &&
-        !mod &&
-        !e.altKey &&
-        e.key.toLowerCase() === "n" &&
-        !inDialog
-      ) {
-        e.preventDefault();
-        rememberNewNoteButton(findNewNoteButton());
-        const { pathname, search } = window.location;
-        router.push(
-          newNoteHref(pathname, new URLSearchParams(search).get("tagId")),
-        );
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [router, setUI]);
+  useShortcut(
+    "toggleSidebar",
+    () =>
+      setUI(
+        "sidebarCollapsed",
+        !usePreferencesStore.getState().ui.sidebarCollapsed,
+      ),
+    { inDialogs: true },
+  );
+  useShortcut("search", () => {
+    const field = document.querySelector<HTMLInputElement>(
+      "main input[type=search]",
+    );
+    // SearchField handles the shortcut itself.
+    if (field?.closest("[data-search-field]")) return false;
+    if (field) {
+      field.focus();
+      field.select();
+    } else router.push("/notes?search");
+  });
+  useShortcut("newNote", () => {
+    rememberNewNoteButton(findNewNoteButton());
+    const { pathname, search } = window.location;
+    router.push(
+      newNoteHref(pathname, new URLSearchParams(search).get("tagId")),
+    );
+  });
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">

@@ -195,6 +195,7 @@ export function NoteOutline({
       aria-label={t("editorOutline")}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
+          e.preventDefault();
           e.stopPropagation();
           setOpen(false);
           peek.current?.focus();

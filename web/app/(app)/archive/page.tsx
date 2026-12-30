@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArchiveRestore, Trash2 } from "lucide-react";
+import { ArchiveRestore, ExternalLink, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AppPage, PageTitle } from "@/components/layout/app-page";
@@ -18,6 +18,10 @@ import {
   unarchiveNote,
 } from "@/features/notes/api";
 import {
+  type CardMenuItem,
+  openInNewTab,
+} from "@/features/notes/components/card-menu";
+import {
   NoSearchResults,
   NoteListActions,
 } from "@/features/notes/components/note-list-actions";
@@ -26,6 +30,10 @@ import {
   NotesBoardSkeleton,
 } from "@/features/notes/components/notes-board";
 import { ShareDialog } from "@/features/notes/components/share-dialog";
+import {
+  notesMeantBy,
+  useCardShortcuts,
+} from "@/features/notes/hooks/use-card-shortcuts";
 import { useNoteList } from "@/features/notes/hooks/use-note-list";
 import { useRefreshNotes } from "@/features/notes/hooks/use-refresh-notes";
 import { archivedNotesQuery } from "@/features/notes/queries";
@@ -124,13 +132,44 @@ export default function ArchivePage() {
     [mutateNotes, t],
   );
 
-  const deleteChosen = () => {
-    const ids = list.chosen.map((n) => n.id);
-    const sharedCount = list.chosen.filter(
-      (n) => n.permission !== "owner",
-    ).length;
+  const unarchiveNotes = (targets: Note[]) =>
+    noteAction.mutate({ kind: "unarchive", ids: targets.map((n) => n.id) });
+  const deleteNotes = (targets: Note[]) => {
+    const ids = targets.map((n) => n.id);
+    const sharedCount = targets.filter((n) => n.permission !== "owner").length;
     if (sharedCount) setConfirmRemove({ ids, sharedCount });
     else noteAction.mutate({ kind: "trash", ids });
+  };
+  useCardShortcuts(list, { onArchive: unarchiveNotes, onTrash: deleteNotes });
+  const menuItems = (noteId: string): CardMenuItem[] => {
+    const targets = notesMeantBy(list, noteId);
+    if (!targets.length) return [];
+    return [
+      {
+        key: "unarchive",
+        label: t("notesUnarchive"),
+        icon: <ArchiveRestore aria-hidden />,
+        onSelect: () => unarchiveNotes(targets),
+      },
+      ...(targets.length === 1
+        ? [
+            {
+              key: "open",
+              label: t("notesOpenNewTab"),
+              icon: <ExternalLink aria-hidden />,
+              onSelect: () => openInNewTab(noteId),
+            },
+          ]
+        : []),
+      {
+        key: "delete",
+        label: t("commonDelete"),
+        icon: <Trash2 aria-hidden />,
+        tone: "danger",
+        startsGroup: true,
+        onSelect: () => deleteNotes(targets),
+      },
+    ];
   };
 
   const hasNotes = notes.length > 0;
@@ -179,6 +218,7 @@ export default function ArchivePage() {
             onPick={list.onPick}
             onShare={setSharingNote}
             renderActions={renderActions}
+            menuItems={menuItems}
             groups={[{ key: "all", notes: list.shown }]}
           />
         )}
@@ -195,17 +235,13 @@ export default function ArchivePage() {
             key: "unarchive",
             label: t("notesUnarchive"),
             icon: <ArchiveRestore aria-hidden />,
-            onClick: () =>
-              noteAction.mutate({
-                kind: "unarchive",
-                ids: list.chosen.map((n) => n.id),
-              }),
+            onClick: () => unarchiveNotes(list.chosen),
           },
           {
             key: "delete",
             label: t("commonDelete"),
             icon: <Trash2 aria-hidden />,
-            onClick: deleteChosen,
+            onClick: () => deleteNotes(list.chosen),
           },
         ]}
       />

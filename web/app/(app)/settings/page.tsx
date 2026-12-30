@@ -13,6 +13,7 @@ import {
   PasswordSection,
   ProfileSection,
   SettingsNav,
+  ShortcutsSection,
   TwoFactorSection,
 } from "@/features/settings";
 
@@ -29,6 +30,7 @@ export default function SettingsPage() {
           <ProfileSection />
           <AppearanceSection />
           <EditorSection />
+          <ShortcutsSection />
           <ApiTokenSection />
           <AiAppsSection />
           <ImportExportSection />

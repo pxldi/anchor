@@ -40,25 +40,27 @@ import { useGlidingFill } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { useAuth } from "@/features/auth";
+import { useShortcutLabels } from "@/features/preferences";
 import { useSyncStatus, useUnsavedCount } from "@/features/sync";
 import {
   deleteTag,
-  sortTagsByName,
+  sortTags,
   type Tag,
   TagDialog,
   tagColorName,
   tagColorStyle,
   updateTag,
+  useTagOrder,
   useTags,
 } from "@/features/tags";
 import { TAG_COLORS } from "@/lib/design/tokens";
 import { useLastShown } from "@/lib/hooks/use-last-shown";
 import { rememberNewNoteButton } from "@/lib/morph";
 import { glidePill, prefersReducedMotion } from "@/lib/motion";
-import { isMac } from "@/lib/platform";
 import { switchTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Brand } from "./brand";
+import { SortableTagRow, SortableTags, TagOrderMenu } from "./sidebar-tags";
 import { useSidebarPeek } from "./use-sidebar-peek";
 
 interface SidebarProps {
@@ -157,6 +159,8 @@ export function Sidebar({
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user, logout } = useAuth();
+  const newNoteKeys = useShortcutLabels("newNote");
+  const foldKeys = useShortcutLabels("toggleSidebar");
   const queryClient = useQueryClient();
   const online = useSyncStatus((s) => s.online);
   const unsaved = useUnsavedCount();
@@ -165,7 +169,11 @@ export function Sidebar({
   const tagsLoaded = tagsQuery.data !== undefined;
   // isError clears while Try again runs.
   const tagsFailed = !tagsLoaded && tagsQuery.errorUpdatedAt > 0;
-  const sortedTags = React.useMemo(() => sortTagsByName(tags), [tags]);
+  const tagOrder = useTagOrder();
+  const sortedTags = React.useMemo(
+    () => sortTags(tags, tagOrder),
+    [tags, tagOrder],
+  );
 
   const [tagDialog, setTagDialog] = React.useState<{ tag: Tag | null } | null>(
     null,
@@ -317,7 +325,11 @@ export function Sidebar({
       </div>
 
       <Tip
-        label={t("navNewNoteShortcut", { shortcut: "N" })}
+        label={
+          newNoteKeys.text
+            ? t("navNewNoteShortcut", { shortcut: newNoteKeys.text })
+            : t("navNewNote")
+        }
         side="right"
         isDisabled={!isNarrow}
         isFocusOnly
@@ -329,19 +341,19 @@ export function Sidebar({
             stopPeeking();
             onNavigate?.();
           }}
-          aria-keyshortcuts="N"
+          aria-keyshortcuts={newNoteKeys.aria}
           data-slot="new-note"
           data-new-note="sidebar"
           className="mb-3 flex h-9.5 items-center gap-2 overflow-hidden whitespace-nowrap rounded-md bg-foreground pr-2.5 pl-[11.5px] font-semibold text-card text-ui no-underline shadow-control transition-[background-color,transform] duration-(--duration-hover) hover:bg-[color-mix(in_srgb,var(--foreground)_88%,var(--card))] active:scale-[.98] [&>svg]:size-4.25 [&>svg]:shrink-0"
         >
           <Plus aria-hidden />
           <span className={labelClass}>{t("navNewNote")}</span>
-          {!drawer && (
+          {!drawer && newNoteKeys.text && (
             <kbd
               aria-hidden
               className={cn("ml-auto bg-card/16 text-inherit", hideClass)}
             >
-              N
+              {newNoteKeys.text}
             </kbd>
           )}
         </Link>
@@ -374,7 +386,10 @@ export function Sidebar({
         <span aria-hidden className={cn("flex-1", hideClass)}>
           {t("navTags")}
         </span>
-        <span className={hideClass}>
+        <span className={cn("flex items-center gap-0.5", hideClass)}>
+          {sortedTags.length > 1 && (
+            <TagOrderMenu onOpenChange={(open) => !open && onMenuClose()} />
+          )}
           <Tip label={t("navNewTag")}>
             <IconButton
               size="sm"
@@ -421,123 +436,143 @@ export function Sidebar({
             {t("navNoTags")}
           </p>
         )}
-        {sortedTags.map((tag) => {
-          const key = `tag:${tag.id}`;
-          const isCurrent = currentRow === key;
-          const noteCount = countNotes(tag);
-          return (
-            <div
-              key={tag.id}
-              data-row={key}
-              aria-current={isCurrent ? "page" : undefined}
-              data-menu={menuTagId === tag.id || undefined}
-              style={tagColorStyle(tag.color)}
-              className={cn(
-                rowClass,
-                "tag-color group/tag h-8 p-0 text-control",
-              )}
-            >
-              <Tip
-                label={t("navTagTip", { name: tag.name, count: noteCount })}
-                side="right"
-                isDisabled={!isNarrow}
-                isFocusOnly
-              >
-                <Link
-                  href={`/notes?tagId=${tag.id}`}
-                  onClick={onNavigate}
-                  aria-current={isCurrent ? "page" : undefined}
-                  className="flex h-full min-w-0 flex-1 items-center gap-3 pl-[11.5px] text-inherit no-underline"
-                >
-                  <span
-                    aria-hidden
-                    className="inline-grid w-4.25 shrink-0 place-items-center text-(--hash) [&>svg]:size-3.75 [&>svg]:stroke-[2.75]"
+        <SortableTags tags={sortedTags}>
+          {sortedTags.map((tag) => {
+            const key = `tag:${tag.id}`;
+            const isCurrent = currentRow === key;
+            const noteCount = countNotes(tag);
+            return (
+              <SortableTagRow key={tag.id} id={tag.id} disabled={isNarrow}>
+                {(sortable) => (
+                  <div
+                    ref={sortable.ref}
+                    {...sortable.listeners}
+                    data-row={key}
+                    aria-current={isCurrent ? "page" : undefined}
+                    data-menu={menuTagId === tag.id || undefined}
+                    data-dragging={sortable.isDragging || undefined}
+                    style={{ ...tagColorStyle(tag.color), ...sortable.style }}
+                    className={cn(
+                      rowClass,
+                      "tag-color group/tag h-8 p-0 text-control touch-manipulation [-webkit-touch-callout:none]",
+                      sortable.isDragging &&
+                        "z-10 scale-[1.03] cursor-grabbing bg-card text-foreground shadow-[0_16px_32px_-10px_rgb(45_49_66/0.35),0_2px_6px_rgb(45_49_66/0.1),0_0_0_1px_var(--border)]",
+                    )}
                   >
-                    <Hash />
-                  </span>
-                  <span className={labelClass}>{tag.name}</span>
-                </Link>
-              </Tip>
-              <span
-                className={cn(
-                  "flex items-center group-data-narrow/sb:absolute group-data-narrow/sb:inset-y-0 group-data-narrow/sb:right-0",
-                  hideClass,
-                )}
-              >
-                <span className="mr-1 min-w-6 text-center font-medium text-muted-foreground text-small tabular-nums group-focus-within/tag:hidden group-hover/tag:hidden group-data-menu/tag:hidden">
-                  {noteCount}
-                </span>
-                <DropdownMenu
-                  onOpenChange={(open) => {
-                    setMenuTagId(open ? tag.id : null);
-                    if (!open) onMenuClose();
-                  }}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={t("navTagOptions", { name: tag.name })}
-                      className={tagMenuButtonClass}
+                    <Tip
+                      label={t("navTagTip", {
+                        name: tag.name,
+                        count: noteCount,
+                      })}
+                      side="right"
+                      isDisabled={!isNarrow}
+                      isFocusOnly
                     >
-                      <Ellipsis />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    className="w-57"
-                    aria-label={t("navTagMenu", { name: tag.name })}
-                    onCloseAutoFocus={() => {
-                      const openDialog = afterTagMenu.current;
-                      afterTagMenu.current = null;
-                      openDialog?.();
-                    }}
-                  >
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        afterTagMenu.current = () => setTagDialog({ tag });
-                      }}
-                    >
-                      <Pencil />
-                      {t("navTagRename")}
-                    </DropdownMenuItem>
-                    <DropdownMenuLabel aria-hidden>
-                      {t("navTagColor")}
-                    </DropdownMenuLabel>
-                    <MenuPrimitive.RadioGroup
-                      value={tag.color?.toUpperCase()}
-                      onValueChange={(color) =>
-                        colorMutation.mutate({ tag, color })
-                      }
-                      className="grid grid-cols-[repeat(6,24px)] gap-2 px-2.5 pt-1.5 pb-2"
-                    >
-                      {TAG_COLORS.map((color) => (
-                        <MenuPrimitive.RadioItem
-                          key={color.stored}
-                          value={color.stored}
-                          onSelect={(e) => e.preventDefault()}
-                          aria-label={tagColorName(color.stored, t)}
-                          style={tagColorStyle(color.stored)}
-                          className="tag-color grid size-6 cursor-pointer place-items-center rounded-full bg-(--tint) text-(--hash) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--hash)_30%,transparent)] transition-transform duration-(--duration-hover) ease-standard hover:scale-110 data-highlighted:scale-110 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 data-[state=checked]:shadow-[0_0_0_2px_var(--card),0_0_0_3.5px_var(--accent-strong)] [&>svg]:size-3.25 [&>svg]:stroke-3"
+                      <Link
+                        ref={sortable.handle.ref}
+                        aria-roledescription={
+                          sortable.handle["aria-roledescription"]
+                        }
+                        aria-describedby={sortable.handle["aria-describedby"]}
+                        draggable={false}
+                        href={`/notes?tagId=${tag.id}`}
+                        onClick={onNavigate}
+                        aria-current={isCurrent ? "page" : undefined}
+                        className="flex h-full min-w-0 flex-1 items-center gap-3 pl-[11.5px] text-inherit no-underline"
+                      >
+                        <span
+                          aria-hidden
+                          className="inline-grid w-4.25 shrink-0 place-items-center text-(--hash) [&>svg]:size-3.75 [&>svg]:stroke-[2.75]"
                         >
-                          <Hash aria-hidden />
-                        </MenuPrimitive.RadioItem>
-                      ))}
-                    </MenuPrimitive.RadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      tone="danger"
-                      onSelect={() => {
-                        afterTagMenu.current = () => setTagToDelete(tag);
-                      }}
+                          <Hash />
+                        </span>
+                        <span className={labelClass}>{tag.name}</span>
+                      </Link>
+                    </Tip>
+                    <span
+                      className={cn(
+                        "flex items-center group-data-narrow/sb:absolute group-data-narrow/sb:inset-y-0 group-data-narrow/sb:right-0",
+                        hideClass,
+                      )}
                     >
-                      <Trash2 />
-                      {t("navDeleteTag")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </span>
-            </div>
-          );
-        })}
+                      <span className="mr-1 min-w-6 text-center font-medium text-muted-foreground text-small tabular-nums group-focus-within/tag:hidden group-hover/tag:hidden group-data-menu/tag:hidden">
+                        {noteCount}
+                      </span>
+                      <DropdownMenu
+                        onOpenChange={(open) => {
+                          setMenuTagId(open ? tag.id : null);
+                          if (!open) onMenuClose();
+                        }}
+                      >
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label={t("navTagOptions", { name: tag.name })}
+                            className={tagMenuButtonClass}
+                          >
+                            <Ellipsis />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          className="w-57"
+                          aria-label={t("navTagMenu", { name: tag.name })}
+                          onCloseAutoFocus={() => {
+                            const openDialog = afterTagMenu.current;
+                            afterTagMenu.current = null;
+                            openDialog?.();
+                          }}
+                        >
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              afterTagMenu.current = () =>
+                                setTagDialog({ tag });
+                            }}
+                          >
+                            <Pencil />
+                            {t("navTagRename")}
+                          </DropdownMenuItem>
+                          <DropdownMenuLabel aria-hidden>
+                            {t("navTagColor")}
+                          </DropdownMenuLabel>
+                          <MenuPrimitive.RadioGroup
+                            value={tag.color?.toUpperCase()}
+                            onValueChange={(color) =>
+                              colorMutation.mutate({ tag, color })
+                            }
+                            className="grid grid-cols-[repeat(6,24px)] gap-2 px-2.5 pt-1.5 pb-2"
+                          >
+                            {TAG_COLORS.map((color) => (
+                              <MenuPrimitive.RadioItem
+                                key={color.stored}
+                                value={color.stored}
+                                onSelect={(e) => e.preventDefault()}
+                                aria-label={tagColorName(color.stored, t)}
+                                style={tagColorStyle(color.stored)}
+                                className="tag-color grid size-6 cursor-pointer place-items-center rounded-full bg-(--tint) text-(--hash) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--hash)_30%,transparent)] transition-transform duration-(--duration-hover) ease-standard hover:scale-110 data-highlighted:scale-110 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 data-[state=checked]:shadow-[0_0_0_2px_var(--card),0_0_0_3.5px_var(--accent-strong)] [&>svg]:size-3.25 [&>svg]:stroke-3"
+                              >
+                                <Hash aria-hidden />
+                              </MenuPrimitive.RadioItem>
+                            ))}
+                          </MenuPrimitive.RadioGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            tone="danger"
+                            onSelect={() => {
+                              afterTagMenu.current = () => setTagToDelete(tag);
+                            }}
+                          >
+                            <Trash2 />
+                            {t("navDeleteTag")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </span>
+                  </div>
+                )}
+              </SortableTagRow>
+            );
+          })}
+        </SortableTags>
       </nav>
 
       <div className="mt-auto grid gap-1.5 pt-2">
@@ -556,9 +591,11 @@ export function Sidebar({
         )}
         {onToggleFold && (
           <Tip
-            label={t("navExpandSidebarShortcut", {
-              shortcut: isMac() ? "⌘\\" : `${t("uiCtrlKey")}+\\`,
-            })}
+            label={
+              foldKeys.text
+                ? t("navExpandSidebarShortcut", { shortcut: foldKeys.text })
+                : t("navExpandSidebar")
+            }
             side="right"
             isDisabled={!isNarrow}
             isFocusOnly
@@ -572,7 +609,7 @@ export function Sidebar({
                     ? t("navKeepSidebarOpen")
                     : t("navExpandSidebar")
               }
-              aria-keyshortcuts={isMac() ? "Meta+\\" : "Control+\\"}
+              aria-keyshortcuts={foldKeys.aria}
               onClick={onToggleFold}
               className={cn(
                 rowClass,
@@ -598,12 +635,14 @@ export function Sidebar({
                   {t("navKeepOpen")}
                 </span>
               </span>
-              <kbd
-                aria-hidden
-                className="ml-auto opacity-0 transition-opacity duration-(--duration-hover) group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 group-data-narrow/sb:invisible"
-              >
-                {isMac() ? "⌘\\" : `${t("uiCtrlKey")} \\`}
-              </kbd>
+              {foldKeys.text && (
+                <kbd
+                  aria-hidden
+                  className="ml-auto opacity-0 transition-opacity duration-(--duration-hover) group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 group-data-narrow/sb:invisible"
+                >
+                  {foldKeys.text}
+                </kbd>
+              )}
             </button>
           </Tip>
         )}

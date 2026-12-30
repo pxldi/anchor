@@ -6,12 +6,11 @@
 }
 .cards.masonry {
   position: relative;
-  height: var(--masonry-height, auto);
 }
 .cards.masonry > * {
   position: absolute;
-  top: var(--masonry-y, 0);
-  left: var(--masonry-x, 0);
+  top: 0;
+  left: 0;
   width: var(--masonry-width, 100%);
 }
 .cards.grid {
@@ -25,6 +24,12 @@
   max-width: 780px;
   width: 100%;
   justify-self: center;
+}
+/* Holds a card's place, so moving cards doesn't touch the cards' own style. */
+.nc-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 .nc {
   position: relative;
@@ -185,9 +190,9 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  background: color-mix(in srgb, var(--note) 82%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* No backdrop blur: every card has this button, and the browser repaints
+     each blur on every frame of a scroll. */
+  background: color-mix(in srgb, var(--note) 92%, transparent);
   box-shadow:
     inset 0 0 0 1.5px var(--note-muted),
     var(--sh-knob);
@@ -309,6 +314,136 @@
   border-radius: var(--radius-pill);
   background: var(--color-media-shade-strong);
   color: var(--color-media-text);
+}
+
+/* Drag and drop */
+.nc-draggable {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+/* Only on the box: a rule for the cards would restyle all of them when a drag
+   starts. The lifted card stays under the pointer and has its own cursor. */
+.cards.dragging {
+  user-select: none;
+}
+.nc.nc-placeholder {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  background-image: none;
+  box-shadow: none;
+}
+.nc.nc-placeholder::after {
+  box-shadow: none;
+  border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.nc.nc-placeholder > * {
+  visibility: hidden;
+}
+.nc.nc-lifted {
+  cursor: grabbing;
+  transform: rotate(-2deg) scale(1.03);
+  box-shadow:
+    0 24px 48px -12px rgb(45 49 66 / 0.35),
+    0 4px 10px rgb(45 49 66 / 0.1);
+  animation: nc-lift var(--duration-fade) var(--ease-standard);
+}
+@keyframes nc-lift {
+  from {
+    transform: none;
+    box-shadow: var(--sh-xs);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc.nc-lifted {
+    transform: none;
+    animation: none;
+  }
+}
+.cards.drop-only {
+  min-height: 96px;
+  border-radius: var(--radius-card);
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.cards-drop-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+  pointer-events: none;
+}
+.cards.drop-only {
+  position: relative;
+}
+.hold-ring {
+  position: fixed;
+  z-index: 70;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
+  /* A quick tap ends before the ring shows. */
+  animation: hold-ring 200ms var(--ease-standard) 60ms both;
+  transition: opacity var(--duration-exit);
+}
+.hold-ring.is-leaving {
+  opacity: 0;
+}
+@keyframes hold-ring {
+  from {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hold-ring {
+    animation: none;
+  }
+}
+.nc-grip {
+  display: flex;
+  align-items: center;
+  padding-left: --spacing(2);
+  color: var(--note-muted);
+  opacity: 0;
+  cursor: grab;
+  transition: opacity var(--duration-hover);
+}
+.nc-grip svg {
+  width: 16px;
+  height: 16px;
+}
+.nc-grip + .nc-in {
+  padding-left: --spacing(1.5);
+}
+.nc:hover .nc-grip,
+.nc:focus-within .nc-grip {
+  opacity: 0.75;
+}
+@media (hover: none) {
+  .nc-grip {
+    opacity: 0.6;
+  }
+}
+.cards.picking .nc-grip {
+  display: none;
+}
+.nc-draggable {
+  cursor: default;
+}
+.cards.drag-overlay {
+  display: block;
+  height: auto;
+  max-width: none;
+}
+.cards.drag-overlay > * {
+  position: static;
+  width: 100%;
 }
 
 @media (width < 768px) {

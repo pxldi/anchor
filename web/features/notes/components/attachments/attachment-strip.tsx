@@ -602,7 +602,9 @@ export function AttachmentStrip({
       if (live) ev.preventDefault();
     };
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") end(false);
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      end(false);
     };
     const end = (commit: boolean) => {
       window.clearTimeout(timer);

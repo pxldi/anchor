@@ -309,6 +309,7 @@ export function LinkBubble({
         refresh();
         setFocusRequest((n) => n + 1);
       } else if (e.key === "Escape" && now.shown) {
+        e.preventDefault();
         now.dismissed = now.shown;
         hide();
       }

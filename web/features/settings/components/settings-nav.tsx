@@ -3,6 +3,7 @@
 import {
   HardDriveDownload,
   Info,
+  Keyboard,
   KeyRound,
   Lock,
   PencilLine,
@@ -23,6 +24,7 @@ const SECTIONS = [
   { id: "profile", labelKey: "settingsProfile", icon: UserRound },
   { id: "appearance", labelKey: "settingsAppearance", icon: SunMoon },
   { id: "editor", labelKey: "settingsEditor", icon: PencilLine },
+  { id: "shortcuts", labelKey: "settingsShortcuts", icon: Keyboard },
   { id: "token", labelKey: "settingsApiToken", icon: KeyRound },
   { id: "ai-apps", labelKey: "settingsAiApps", icon: Sparkles },
   { id: "data", labelKey: "settingsImportExport", icon: HardDriveDownload },
