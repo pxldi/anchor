@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { IconButton } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import { hasShortcutKey, isMac } from "@/lib/platform";
+import { useShortcut, useShortcutLabels } from "@/features/preferences";
 import { cn } from "@/lib/utils";
 import { useShellStore } from "./shell-store";
 
@@ -180,27 +180,14 @@ export const SearchField = React.forwardRef<
     );
     const [open, setOpen] = React.useState(value !== "");
 
-    React.useEffect(() => {
-      const onKey = (e: KeyboardEvent) => {
-        if (e.defaultPrevented) return;
-        if (hasShortcutKey(e) && e.key.toLowerCase() === "k") {
-          if (
-            document.querySelector(
-              "[role=dialog], [role=alertdialog], [role=menu]",
-            )
-          )
-            return;
-          e.preventDefault();
-          setOpen(true);
-          requestAnimationFrame(() => {
-            input.current?.focus();
-            input.current?.select();
-          });
-        }
-      };
-      document.addEventListener("keydown", onKey);
-      return () => document.removeEventListener("keydown", onKey);
-    }, []);
+    const shortcut = useShortcutLabels("search");
+    useShortcut("search", () => {
+      setOpen(true);
+      requestAnimationFrame(() => {
+        input.current?.focus();
+        input.current?.select();
+      });
+    });
 
     React.useEffect(() => {
       if (!autoFocus) return;
@@ -256,9 +243,11 @@ export const SearchField = React.forwardRef<
               </button>
             </Tip>
           ) : (
-            <kbd aria-hidden className="group-focus-within/search:hidden">
-              {isMac() ? "⌘K" : `${t("uiCtrlKey")} K`}
-            </kbd>
+            shortcut.text && (
+              <kbd aria-hidden className="group-focus-within/search:hidden">
+                {shortcut.text}
+              </kbd>
+            )
           )}
         </label>
         <IconButton

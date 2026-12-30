@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useCardColumns } from "../hooks/use-card-columns";
 import type { Note } from "../types";
 import { type BoardReorder, groupDropId, useBoardDrag } from "./board-drag";
+import { type CardMenuItem, useCardMenu } from "./card-menu";
 import { type CardDrag, type CardLayout, NoteCard } from "./note-card";
 
 interface NotesBoardGroup {
@@ -40,6 +41,8 @@ interface NotesBoardProps {
   /** Lets cards be dragged into a new order. */
   reorder?: BoardReorder;
   onMoveByKey?: CardDrag["onMoveByKey"];
+  /** What a right-click on a card offers. */
+  menuItems?: (noteId: string) => CardMenuItem[];
 }
 
 // Sortable's own shifting is unused: cards change places in the list itself.
@@ -59,6 +62,7 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
       dateLabel,
       reorder,
       onMoveByKey,
+      menuItems,
     },
     ref,
   ) => {
@@ -72,6 +76,7 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
     const measureKey = useWidthChanges(rulerRef);
     const { drag, hasZones, activeNote, notesOf, contextProps, dropAnimation } =
       useBoardDrag(groups, reorder);
+    const menu = useCardMenu(menuItems);
     useHoldRing(".nc-draggable", !!reorder);
     const moveByKey = React.useRef(onMoveByKey);
     moveByKey.current = onMoveByKey;
@@ -86,6 +91,7 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
     const board = (
       <div
         ref={boardRef}
+        {...menu.boardProps}
         data-hold-width
         className="relative grid min-w-0 gap-3.5"
       >
@@ -194,6 +200,7 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
     return (
       <DndContext id={boardId} {...contextProps}>
         {board}
+        {menu.element}
         <DragOverlay dropAnimation={dropAnimation} zIndex={60}>
           {activeNote && (
             <div className={cn("cards drag-overlay", layout)}>

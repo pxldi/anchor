@@ -28,6 +28,7 @@ import {
   useNoteEditor,
 } from "@/features/notes";
 import type { RichTextEditorHandle } from "@/features/notes/components/editor";
+import { useShortcut } from "@/features/preferences";
 import { createTag, nextTagColor, type Tag, useTags } from "@/features/tags";
 import { useDelayedFlag } from "@/lib/hooks/use-delayed-flag";
 import { swapView } from "@/lib/morph";
@@ -170,6 +171,27 @@ function NoteEditor({
       ?.focus({ preventScroll: true });
   };
 
+  const goBack = () => {
+    if (!editor.isBlankNew) save();
+    actions.goBack();
+  };
+  const trashed = note?.state === "trashed";
+  const saveRefused =
+    saveFailure?.httpStatus === 403 || saveFailure?.httpStatus === 404;
+  const canAct = !isNew && !trashed && !saveRefused && !editor.historyOpen;
+  useShortcut("closeNote", () =>
+    editor.historyOpen && !isNew ? closeHistory() : goBack(),
+  );
+  useShortcut("pinNote", () => editor.setIsPinned((was) => !was), {
+    isEnabled: canAct,
+  });
+  useShortcut(
+    "archiveNote",
+    () => (editor.isArchived ? actions.unarchive() : actions.archive()),
+    { isEnabled: canAct },
+  );
+  useShortcut("trashNote", actions.trash, { isEnabled: canAct });
+
   const showSkeleton = useDelayedFlag(isLoading && !isNew);
   if (isLoading && !isNew) return showSkeleton ? <EditorSkeleton /> : null;
   if (!isNew && !note && editor.noteError)
@@ -179,9 +201,6 @@ function NoteEditor({
       <NoteLoadFailed onRetry={() => editor.refetchNote()} />
     );
 
-  const trashed = note?.state === "trashed";
-  const saveRefused =
-    saveFailure?.httpStatus === 403 || saveFailure?.httpStatus === 404;
   const readOnly = editor.isReadOnly || saveRefused;
   const canSetReminder = !trashed && !saveRefused;
   const saveState: SaveState =
@@ -248,10 +267,7 @@ function NoteEditor({
           <NoteEditorHeader
             saveState={trashed || saveRefused ? "new" : saveState}
             onRetrySave={editor.retrySave}
-            onBack={() => {
-              if (!editor.isBlankNew) save();
-              actions.goBack();
-            }}
+            onBack={goBack}
             trashed={trashed}
             readOnly={readOnly}
             saved={!isNew && !saveRefused}

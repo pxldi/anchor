@@ -8,4 +8,5 @@ export { PasswordSection } from "./components/password-section";
 export { ProfileSection } from "./components/profile-section";
 export { Row, Section } from "./components/settings-blocks";
 export { SettingsNav } from "./components/settings-nav";
+export { ShortcutsSection } from "./components/shortcuts-section";
 export { TwoFactorSection } from "./components/two-factor-section";

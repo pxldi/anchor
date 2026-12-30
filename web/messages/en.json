@@ -2308,6 +2308,10 @@
   "@notesUnarchive": {
     "description": "Button that moves notes from the archive back to Notes, in the selection bar and on an archived note card. Verb. Short."
   },
+  "notesOpenNewTab": "Open in a new tab",
+  "@notesOpenNewTab": {
+    "description": "Item in the right-click menu of a note in the list."
+  },
   "notesPinnedCount": "{count, plural, =1{1 note pinned} other{{count} notes pinned}}",
   "@notesPinnedCount": {
     "description": "Message after the picked notes were pinned, with an Undo button.",
@@ -4083,6 +4087,88 @@
   "settingsMoveCheckedHelp": "Checked items move below the unchecked ones.",
   "@settingsMoveCheckedHelp": {
     "description": "Text under the Move checked items to the bottom switch in Settings."
+  },
+  "settingsShortcuts": "Shortcuts",
+  "@settingsShortcuts": {
+    "description": "Heading of the Settings part with the keyboard shortcuts, and its link in the Settings menu. Short."
+  },
+  "settingsShortcutsHelp": "They count for this browser only. To turn one off, click it and press Backspace.",
+  "@settingsShortcutsHelp": {
+    "description": "Text under the Keyboard shortcuts heading in Settings."
+  },
+  "settingsShortcutSidebar": "Collapse or expand the sidebar",
+  "@settingsShortcutSidebar": {
+    "description": "Name of a keyboard shortcut in Settings."
+  },
+  "settingsShortcutClose": "Close the open note",
+  "@settingsShortcutClose": {
+    "description": "Name of a keyboard shortcut in Settings. Closes the note and goes back to the list."
+  },
+  "settingsShortcutPin": "Pin or unpin the note",
+  "@settingsShortcutPin": {
+    "description": "Name of a keyboard shortcut in Settings. Works in an open note and on a note in the list."
+  },
+  "settingsShortcutArchive": "Archive or unarchive the note",
+  "@settingsShortcutArchive": {
+    "description": "Name of a keyboard shortcut in Settings. Works in an open note and on a note in the list."
+  },
+  "settingsShortcutDelete": "Delete the note",
+  "@settingsShortcutDelete": {
+    "description": "Name of a keyboard shortcut in Settings. Moves the note to the trash."
+  },
+  "settingsShortcutMoveUp": "Move the note up in the list",
+  "@settingsShortcutMoveUp": {
+    "description": "Name of a keyboard shortcut in Settings. Changes the note's place in the custom order."
+  },
+  "settingsShortcutMoveDown": "Move the note down in the list",
+  "@settingsShortcutMoveDown": {
+    "description": "Name of a keyboard shortcut in Settings. Changes the note's place in the custom order."
+  },
+  "settingsShortcutPress": "Press keys…",
+  "@settingsShortcutPress": {
+    "description": "Label of a shortcut's button in Settings while it waits for the new keys. Short."
+  },
+  "settingsShortcutOff": "Off",
+  "@settingsShortcutOff": {
+    "description": "Label of a shortcut's button in Settings when the shortcut is turned off. Short."
+  },
+  "settingsShortcutChange": "{action}: {shortcut}. Change",
+  "@settingsShortcutChange": {
+    "description": "Screen reader label of the button in Settings that shows a shortcut's keys and sets new ones. {action} is the shortcut's name; {shortcut} is the key combination or “Off”.",
+    "placeholders": {
+      "action": {
+        "example": "Close the open note"
+      },
+      "shortcut": {
+        "example": "Esc"
+      }
+    }
+  },
+  "settingsShortcutReset": "Back to the default",
+  "@settingsShortcutReset": {
+    "description": "Tooltip of the button in Settings that gives a shortcut its original keys back."
+  },
+  "settingsShortcutResetName": "Back to the default: {action}",
+  "@settingsShortcutResetName": {
+    "description": "Screen reader label of the button that gives a shortcut its original keys back. {action} is the shortcut's name.",
+    "placeholders": {
+      "action": {
+        "example": "Close the open note"
+      }
+    }
+  },
+  "settingsShortcutTaken": "Already used for “{action}”",
+  "@settingsShortcutTaken": {
+    "description": "Shown in Settings when the pressed keys belong to another shortcut. {action} is that shortcut's name.",
+    "placeholders": {
+      "action": {
+        "example": "Search"
+      }
+    }
+  },
+  "settingsShortcutReserved": "The editor or the page needs these keys",
+  "@settingsShortcutReserved": {
+    "description": "Shown in Settings when the pressed keys can't be a shortcut, such as Enter or Ctrl+C."
   },
   "settingsApiTokenHelp": "Lets other apps and scripts use your notes.",
   "@settingsApiTokenHelp": {

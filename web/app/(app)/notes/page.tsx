@@ -4,12 +4,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Archive,
   ArchiveRestore,
+  CopyPlus,
+  ExternalLink,
   Hash,
   Pin,
   PinOff,
   Plus,
   Tag as TagIcon,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,6 +41,10 @@ import {
 } from "@/features/notes/api";
 import { BulkTagPicker } from "@/features/notes/components/bulk-tag-picker";
 import {
+  type CardMenuItem,
+  openInNewTab,
+} from "@/features/notes/components/card-menu";
+import {
   NoSearchResults,
   NoteListActions,
 } from "@/features/notes/components/note-list-actions";
@@ -47,6 +54,11 @@ import {
 } from "@/features/notes/components/notes-board";
 import { ShareDialog } from "@/features/notes/components/share-dialog";
 import { useArchivedNotes } from "@/features/notes/hooks/use-archived-notes";
+import {
+  notesMeantBy,
+  useCardShortcuts,
+} from "@/features/notes/hooks/use-card-shortcuts";
+import { useCopyNote } from "@/features/notes/hooks/use-copy-note";
 import { useNoteList } from "@/features/notes/hooks/use-note-list";
 import { useNoteReorder } from "@/features/notes/hooks/use-note-reorder";
 import { useRefreshNotes } from "@/features/notes/hooks/use-refresh-notes";
@@ -205,11 +217,94 @@ function NotesView({ tagId }: { tagId: string | null }) {
     },
   });
 
-  const deleteChosen = () => {
-    const ids = chosen.map((n) => n.id);
-    const sharedCount = chosen.filter((n) => n.permission !== "owner").length;
+  const togglePin = (targets: Note[]) => {
+    const unpinned = targets.filter((n) => !n.isPinned);
+    noteAction.mutate({
+      kind: unpinned.length ? "pin" : "unpin",
+      ids: (unpinned.length ? unpinned : targets).map((n) => n.id),
+    });
+  };
+  const toggleArchived = (targets: Note[]) => {
+    const active = targets.filter((n) => !n.isArchived);
+    noteAction.mutate({
+      kind: active.length ? "archive" : "unarchive",
+      ids: (active.length ? active : targets).map((n) => n.id),
+    });
+  };
+  const deleteNotes = (targets: Note[]) => {
+    const ids = targets.map((n) => n.id);
+    const sharedCount = targets.filter((n) => n.permission !== "owner").length;
     if (sharedCount) setConfirmRemove({ ids, sharedCount });
     else noteAction.mutate({ kind: "trash", ids });
+  };
+  useCardShortcuts(list, {
+    onPin: togglePin,
+    onArchive: toggleArchived,
+    onTrash: deleteNotes,
+  });
+  const copyNote = useCopyNote();
+  const menuItems = (noteId: string): CardMenuItem[] => {
+    const targets = notesMeantBy(list, noteId);
+    const [note] = targets;
+    if (!note) return [];
+    const isPinned = targets.every((n) => n.isPinned);
+    const isArchived = targets.every((n) => n.isArchived);
+    const single: CardMenuItem[] =
+      targets.length > 1
+        ? []
+        : [
+            ...(note.permission === "owner"
+              ? [
+                  {
+                    key: "share",
+                    label: t("shareTitle"),
+                    icon: <UserPlus aria-hidden />,
+                    startsGroup: true,
+                    onSelect: () => setSharingNote(note),
+                  },
+                ]
+              : []),
+            {
+              key: "copy",
+              label: t("noteMakeCopy"),
+              icon: <CopyPlus aria-hidden />,
+              startsGroup: note.permission !== "owner",
+              onSelect: () => copyNote(note.id),
+            },
+            {
+              key: "open",
+              label: t("notesOpenNewTab"),
+              icon: <ExternalLink aria-hidden />,
+              onSelect: () => openInNewTab(note.id),
+            },
+          ];
+    return [
+      {
+        key: "pin",
+        label: isPinned ? t("notesUnpin") : t("notesPin"),
+        icon: isPinned ? <PinOff aria-hidden /> : <Pin aria-hidden />,
+        onSelect: () => togglePin(targets),
+      },
+      {
+        key: "archive",
+        label: isArchived ? t("notesUnarchive") : t("notesArchive"),
+        icon: isArchived ? (
+          <ArchiveRestore aria-hidden />
+        ) : (
+          <Archive aria-hidden />
+        ),
+        onSelect: () => toggleArchived(targets),
+      },
+      ...single,
+      {
+        key: "delete",
+        label: t("commonDelete"),
+        icon: <Trash2 aria-hidden />,
+        tone: "danger",
+        startsGroup: true,
+        onSelect: () => deleteNotes(targets),
+      },
+    ];
   };
 
   const newNote = newNoteHref("/notes", tagId);
@@ -336,6 +431,7 @@ function NotesView({ tagId }: { tagId: string | null }) {
             onShare={setSharingNote}
             reorder={ordering.reorder}
             onMoveByKey={ordering.onMoveByKey}
+            menuItems={menuItems}
             groups={[
               ...(pinned.length || ordering.reorder
                 ? [
@@ -418,53 +514,27 @@ function NotesView({ tagId }: { tagId: string | null }) {
             onClick: (button) =>
               setTagAnchor((current) => (current ? null : button)),
           },
-          allPinned
-            ? {
-                key: "unpin",
-                label: t("notesUnpin"),
-                icon: <PinOff aria-hidden />,
-                onClick: () =>
-                  noteAction.mutate({
-                    kind: "unpin",
-                    ids: chosen.map((n) => n.id),
-                  }),
-              }
-            : {
-                key: "pin",
-                label: t("notesPin"),
-                icon: <Pin aria-hidden />,
-                onClick: () =>
-                  noteAction.mutate({
-                    kind: "pin",
-                    ids: chosen.filter((n) => !n.isPinned).map((n) => n.id),
-                  }),
-              },
-          allArchived
-            ? {
-                key: "unarchive",
-                label: t("notesUnarchive"),
-                icon: <ArchiveRestore aria-hidden />,
-                onClick: () =>
-                  noteAction.mutate({
-                    kind: "unarchive",
-                    ids: chosen.map((n) => n.id),
-                  }),
-              }
-            : {
-                key: "archive",
-                label: t("notesArchive"),
-                icon: <Archive aria-hidden />,
-                onClick: () =>
-                  noteAction.mutate({
-                    kind: "archive",
-                    ids: chosen.filter((n) => !n.isArchived).map((n) => n.id),
-                  }),
-              },
+          {
+            key: allPinned ? "unpin" : "pin",
+            label: allPinned ? t("notesUnpin") : t("notesPin"),
+            icon: allPinned ? <PinOff aria-hidden /> : <Pin aria-hidden />,
+            onClick: () => togglePin(chosen),
+          },
+          {
+            key: allArchived ? "unarchive" : "archive",
+            label: allArchived ? t("notesUnarchive") : t("notesArchive"),
+            icon: allArchived ? (
+              <ArchiveRestore aria-hidden />
+            ) : (
+              <Archive aria-hidden />
+            ),
+            onClick: () => toggleArchived(chosen),
+          },
           {
             key: "delete",
             label: t("commonDelete"),
             icon: <Trash2 aria-hidden />,
-            onClick: deleteChosen,
+            onClick: () => deleteNotes(chosen),
           },
         ]}
       />

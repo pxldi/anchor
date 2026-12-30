@@ -40,6 +40,7 @@ import { useGlidingFill } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { useAuth } from "@/features/auth";
+import { useShortcutLabels } from "@/features/preferences";
 import { useSyncStatus, useUnsavedCount } from "@/features/sync";
 import {
   deleteTag,
@@ -56,7 +57,6 @@ import { TAG_COLORS } from "@/lib/design/tokens";
 import { useLastShown } from "@/lib/hooks/use-last-shown";
 import { rememberNewNoteButton } from "@/lib/morph";
 import { glidePill, prefersReducedMotion } from "@/lib/motion";
-import { isMac } from "@/lib/platform";
 import { switchTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Brand } from "./brand";
@@ -159,6 +159,8 @@ export function Sidebar({
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user, logout } = useAuth();
+  const newNoteKeys = useShortcutLabels("newNote");
+  const foldKeys = useShortcutLabels("toggleSidebar");
   const queryClient = useQueryClient();
   const online = useSyncStatus((s) => s.online);
   const unsaved = useUnsavedCount();
@@ -323,7 +325,11 @@ export function Sidebar({
       </div>
 
       <Tip
-        label={t("navNewNoteShortcut", { shortcut: "N" })}
+        label={
+          newNoteKeys.text
+            ? t("navNewNoteShortcut", { shortcut: newNoteKeys.text })
+            : t("navNewNote")
+        }
         side="right"
         isDisabled={!isNarrow}
         isFocusOnly
@@ -335,19 +341,19 @@ export function Sidebar({
             stopPeeking();
             onNavigate?.();
           }}
-          aria-keyshortcuts="N"
+          aria-keyshortcuts={newNoteKeys.aria}
           data-slot="new-note"
           data-new-note="sidebar"
           className="mb-3 flex h-9.5 items-center gap-2 overflow-hidden whitespace-nowrap rounded-md bg-foreground pr-2.5 pl-[11.5px] font-semibold text-card text-ui no-underline shadow-control transition-[background-color,transform] duration-(--duration-hover) hover:bg-[color-mix(in_srgb,var(--foreground)_88%,var(--card))] active:scale-[.98] [&>svg]:size-4.25 [&>svg]:shrink-0"
         >
           <Plus aria-hidden />
           <span className={labelClass}>{t("navNewNote")}</span>
-          {!drawer && (
+          {!drawer && newNoteKeys.text && (
             <kbd
               aria-hidden
               className={cn("ml-auto bg-card/16 text-inherit", hideClass)}
             >
-              N
+              {newNoteKeys.text}
             </kbd>
           )}
         </Link>
@@ -585,9 +591,11 @@ export function Sidebar({
         )}
         {onToggleFold && (
           <Tip
-            label={t("navExpandSidebarShortcut", {
-              shortcut: isMac() ? "⌘\\" : `${t("uiCtrlKey")}+\\`,
-            })}
+            label={
+              foldKeys.text
+                ? t("navExpandSidebarShortcut", { shortcut: foldKeys.text })
+                : t("navExpandSidebar")
+            }
             side="right"
             isDisabled={!isNarrow}
             isFocusOnly
@@ -601,7 +609,7 @@ export function Sidebar({
                     ? t("navKeepSidebarOpen")
                     : t("navExpandSidebar")
               }
-              aria-keyshortcuts={isMac() ? "Meta+\\" : "Control+\\"}
+              aria-keyshortcuts={foldKeys.aria}
               onClick={onToggleFold}
               className={cn(
                 rowClass,
@@ -627,12 +635,14 @@ export function Sidebar({
                   {t("navKeepOpen")}
                 </span>
               </span>
-              <kbd
-                aria-hidden
-                className="ml-auto opacity-0 transition-opacity duration-(--duration-hover) group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 group-data-narrow/sb:invisible"
-              >
-                {isMac() ? "⌘\\" : `${t("uiCtrlKey")} \\`}
-              </kbd>
+              {foldKeys.text && (
+                <kbd
+                  aria-hidden
+                  className="ml-auto opacity-0 transition-opacity duration-(--duration-hover) group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 group-data-narrow/sb:invisible"
+                >
+                  {foldKeys.text}
+                </kbd>
+              )}
             </button>
           </Tip>
         )}

@@ -9,6 +9,7 @@ import * as React from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
+import { isShortcut, useShortcutLabels } from "@/features/preferences";
 import { MoreChip, TagChip } from "@/features/tags/components/tag-chip";
 import { useTagOrder } from "@/features/tags/hooks";
 import type { TagLabel } from "@/features/tags/types";
@@ -36,7 +37,7 @@ export interface CardDrag {
   isPlaceholder?: boolean;
   /** The copy that follows the pointer. */
   isLifted?: boolean;
-  /** Alt+Up and Alt+Down move the card one place. */
+  /** The move shortcuts take the focused card one place up or down. */
   onMoveByKey?: (noteId: string, step: -1 | 1) => void;
 }
 
@@ -97,6 +98,8 @@ export const NoteCard = React.memo(function NoteCard({
 }: NoteCardProps) {
   const t = useTranslations();
   const locale = useLocale();
+  const upKeys = useShortcutLabels("moveNoteUp").aria;
+  const downKeys = useShortcutLabels("moveNoteDown").aria;
   const blocks = cardBlocks(note);
   const hasHighlights = blocks.some((block) =>
     block.runs.some((run) => run.highlight),
@@ -250,7 +253,9 @@ export const NoteCard = React.memo(function NoteCard({
           prefetch={false}
           draggable={false}
           aria-keyshortcuts={
-            drag?.onMoveByKey ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+            (drag?.onMoveByKey &&
+              [upKeys, downKeys].filter(Boolean).join(" ")) ||
+            undefined
           }
           className="nc-link absolute inset-0 z-1 rounded-[inherit] outline-none"
           onClick={(e) => {
@@ -264,13 +269,13 @@ export const NoteCard = React.memo(function NoteCard({
             if (cardRef.current) rememberCard(note.id, cardRef.current);
           }}
           onKeyDown={(e) => {
+            const isUp = isShortcut(e.nativeEvent, "moveNoteUp");
             if (
               drag?.onMoveByKey &&
-              e.altKey &&
-              (e.key === "ArrowUp" || e.key === "ArrowDown")
+              (isUp || isShortcut(e.nativeEvent, "moveNoteDown"))
             ) {
               e.preventDefault();
-              drag.onMoveByKey(note.id, e.key === "ArrowUp" ? -1 : 1);
+              drag.onMoveByKey(note.id, isUp ? -1 : 1);
               return;
             }
             if (e.key === " " && onPick) {

@@ -29,6 +29,8 @@ This is a fork of [ZhFahim/anchor](https://github.com/ZhFahim/anchor), built for
 
 - **Custom order** - Drag notes and tags into your own order. This is [bl4ckh4nd's upstream pull request](https://github.com/ZhFahim/anchor/pull/270), which upstream has not merged yet.
 - **Faster boards** - Cards far off screen drop their contents, and the board no longer loads every note it shows before you open one.
+- **Right-click menu** - Pin, archive, share, copy or delete a note without selecting it first.
+- **Shortcuts** - Escape closes a note, and Settings → Shortcuts changes or turns off every shortcut.
 
 The phone apps are upstream's. They work with this server, but they don't know the custom order.
 
