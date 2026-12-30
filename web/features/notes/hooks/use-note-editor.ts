@@ -91,7 +91,7 @@ const sameTags = (a: string[], b: string[]) =>
 /** Until `show` runs. Lists hear of a cache change only after they paint. */
 function hideCard(id: string) {
   const style = document.createElement("style");
-  style.textContent = `.nc[data-flip="${CSS.escape(id)}"]{display:none}`;
+  style.textContent = `.nc-slot[data-slot-of="${CSS.escape(id)}"]{display:none}`;
   document.head.append(style);
   return () => style.remove();
 }

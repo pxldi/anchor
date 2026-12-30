@@ -1,7 +1,7 @@
 "use client";
 
 import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
-import { SortableContext, useSortable } from "@dnd-kit/sortable";
+import { SortableContext } from "@dnd-kit/sortable";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -69,9 +69,20 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
     const boardId = React.useId();
     React.useImperativeHandle(ref, () => boardRef.current as HTMLDivElement);
     useCardColumns(boardRef, rulerRef);
+    const measureKey = useWidthChanges(rulerRef);
     const { drag, hasZones, activeNote, notesOf, contextProps, dropAnimation } =
       useBoardDrag(groups, reorder);
     useHoldRing(".nc-draggable", !!reorder);
+    const moveByKey = React.useRef(onMoveByKey);
+    moveByKey.current = onMoveByKey;
+    // Kept stable, or every card redraws on each step of a drag.
+    const [cardDrag, placeholderDrag] = React.useMemo(() => {
+      const card: CardDrag = {
+        canDrag: true,
+        onMoveByKey: (noteId, step) => moveByKey.current?.(noteId, step),
+      };
+      return [card, { ...card, isPlaceholder: true }];
+    }, []);
     const board = (
       <div
         ref={boardRef}
@@ -147,31 +158,31 @@ export const NotesBoard = React.forwardRef<HTMLDivElement, NotesBoardProps>(
                       drag && "dragging",
                       group.isDropOnly && "drop-only",
                     )}
+                    isEmpty={!notes.length}
                     dropHint={notes.length ? undefined : group.dropHint}
                   >
-                    {notes.map((note) => {
-                      const card = {
-                        note,
-                        tagMap,
-                        layout,
-                        picking,
-                        picked: picked.has(note.id),
-                        onPick,
-                        onShare,
-                        renderActions,
-                        dateLabel: dateLabel?.(note),
-                      };
-                      // One card type throughout, so searching or picking
-                      // doesn't remount every card.
-                      return (
-                        <SortableNoteCard
-                          key={note.id}
-                          {...card}
-                          isSortable={isSortable}
-                          onMoveByKey={isSortable ? onMoveByKey : undefined}
-                        />
-                      );
-                    })}
+                    {notes.map((note) => (
+                      <NoteCard
+                        key={note.id}
+                        note={note}
+                        tagMap={tagMap}
+                        layout={layout}
+                        picking={picking}
+                        picked={picked.has(note.id)}
+                        onPick={onPick}
+                        onShare={onShare}
+                        renderActions={renderActions}
+                        dateLabel={dateLabel?.(note)}
+                        measureKey={measureKey}
+                        drag={
+                          !isSortable || picking
+                            ? undefined
+                            : drag?.activeId === note.id
+                              ? placeholderDrag
+                              : cardDrag
+                        }
+                      />
+                    ))}
                   </CardsBox>
                 </SortableGroup>
               )}
@@ -235,15 +246,18 @@ function SortableGroup({
 
 function CardsBox({
   groupKey,
+  isEmpty,
   dropHint,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   groupKey: string | null;
+  isEmpty: boolean;
   dropHint?: string;
 }) {
   const { setNodeRef } = useDroppable({
     id: groupDropId(groupKey ?? ""),
+    data: { isEmpty },
     disabled: !groupKey,
   });
   return (
@@ -254,32 +268,31 @@ function CardsBox({
   );
 }
 
-function SortableNoteCard({
-  isSortable,
-  onMoveByKey,
-  ...props
-}: React.ComponentProps<typeof NoteCard> & {
-  isSortable: boolean;
-  onMoveByKey?: CardDrag["onMoveByKey"];
-}) {
-  const isOn = isSortable && !props.picking;
-  const { setNodeRef, listeners, isDragging } = useSortable({
-    id: props.note.id,
-    disabled: !isOn,
-  });
-  const drag = React.useMemo<CardDrag | undefined>(
-    () =>
-      isOn
-        ? {
-            ref: setNodeRef,
-            listeners,
-            isPlaceholder: isDragging,
-            onMoveByKey,
-          }
-        : undefined,
-    [isOn, setNodeRef, listeners, isDragging, onMoveByKey],
-  );
-  return <NoteCard {...props} drag={drag} />;
+const WIDTH_SETTLES_MS = 200;
+
+/** A number that goes up once the element's width has changed and settled. */
+function useWidthChanges(ref: React.RefObject<HTMLElement | null>) {
+  const [changes, setChanges] = React.useState(0);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    let width = element.offsetWidth;
+    let timer: number | undefined;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (element.offsetWidth === width) return;
+        width = element.offsetWidth;
+        setChanges((count) => count + 1);
+      }, WIDTH_SETTLES_MS);
+    });
+    observer.observe(element);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [ref]);
+  return changes;
 }
 
 export function NotesBoardSkeleton({ loading }: { loading: boolean }) {

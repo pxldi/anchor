@@ -1,6 +1,7 @@
 "use client";
 
-import type { SyntheticListenerMap } from "@dnd-kit/core/dist/hooks/utilities";
+import type { DraggableSyntheticListeners } from "@dnd-kit/core";
+import { useSortable } from "@dnd-kit/sortable";
 import { Check, GripVertical, ImageOff, Paperclip, Users } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -15,6 +16,7 @@ import { sortTags } from "@/features/tags/utils";
 import type { Translate } from "@/i18n/translate";
 import { daysAgo, formatShortDate } from "@/lib/dates";
 import { useHighlightPaint } from "@/lib/highlight-paint";
+import { useAwayHeight } from "@/lib/hooks/use-away-height";
 import { useNearScreen } from "@/lib/hooks/use-near-screen";
 import { rememberCard } from "@/lib/morph";
 import { cn } from "@/lib/utils";
@@ -29,8 +31,7 @@ export type CardLayout = "masonry" | "grid" | "list";
 
 /** How a card takes part in drag and drop on the board. */
 export interface CardDrag {
-  ref?: (element: HTMLElement | null) => void;
-  listeners?: SyntheticListenerMap;
+  canDrag?: boolean;
   /** The card's place while it is being dragged. */
   isPlaceholder?: boolean;
   /** The copy that follows the pointer. */
@@ -50,6 +51,8 @@ interface NoteCardProps {
   renderActions?: (note: Note) => React.ReactNode;
   dateLabel?: string;
   drag?: CardDrag;
+  /** Changes when the cards' width did, so their heights are taken again. */
+  measureKey?: number;
 }
 
 const ROW_LIMIT: Record<CardLayout, number> = { list: 2, grid: 4, masonry: 6 };
@@ -90,6 +93,7 @@ export const NoteCard = React.memo(function NoteCard({
   renderActions,
   dateLabel,
   drag,
+  measureKey,
 }: NoteCardProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -98,20 +102,29 @@ export const NoteCard = React.memo(function NoteCard({
     block.runs.some((run) => run.highlight),
   );
   const cardRef = React.useRef<HTMLElement>(null);
-  const dragRef = drag?.ref;
-  // A new ref callback each render would detach and re-attach the card.
-  const setCardRef = React.useCallback(
-    (element: HTMLElement | null) => {
-      cardRef.current = element;
-      dragRef?.(element);
-    },
-    [dragRef],
-  );
+  const dragListeners = React.useRef<DraggableSyntheticListeners>(undefined);
   const bodyRef = React.useRef<HTMLDivElement>(null);
+  const away = useAwayHeight(cardRef, [
+    note.title,
+    note.content,
+    note.tagIds?.join(),
+    note.imagePreviewIds?.join(),
+    note.attachmentCount,
+    note.reminder,
+    note.sharedBy?.id,
+    note.shareIds?.length,
+    tagMap,
+    layout,
+    measureKey,
+  ]);
+  // dnd-kit needs the dragged card's own place to stay.
+  // The lifted copy hangs outside the scroll box, which the observer reports as away.
+  const isAway =
+    typeof away === "number" && !drag?.isPlaceholder && !drag?.isLifted;
   useHighlightPaint(
     cardRef,
     bodyRef,
-    [note.content, layout, note.background],
+    [note.content, layout, note.background, isAway],
     hasHighlights,
   );
   const title = hasTitle(note.title) ? note.title : "";
@@ -206,129 +219,173 @@ export const NoteCard = React.memo(function NoteCard({
   const hiddenCount = attachmentCount - shownPictures.length;
 
   return (
-    <article
-      ref={setCardRef}
-      data-note={note.background ?? ""}
-      data-flip={drag?.isLifted ? undefined : note.id}
-      aria-label={label}
-      className={cn(
-        "nc",
-        picked && "picked",
-        drag?.listeners && "nc-draggable",
-        drag?.isPlaceholder && "nc-placeholder",
-        drag?.isLifted && "nc-lifted",
-      )}
-      {...drag?.listeners}
-    >
-      <Link
-        href={`/notes/${note.id}`}
+    <div className="nc-slot" data-slot-of={note.id}>
+      <article
+        ref={cardRef}
+        data-note={note.background ?? ""}
+        data-flip={drag?.isLifted ? undefined : note.id}
         aria-label={label}
-        draggable={false}
-        aria-keyshortcuts={
-          drag?.onMoveByKey ? "Alt+ArrowUp Alt+ArrowDown" : undefined
-        }
-        className="nc-link absolute inset-0 z-1 rounded-[inherit] outline-none"
-        onClick={(e) => {
-          if (picking || e.metaKey || e.ctrlKey || e.shiftKey) {
-            e.preventDefault();
-            window.getSelection()?.removeAllRanges();
-            onPick?.(note.id, e.shiftKey);
-            return;
-          }
-          sessionStorage.setItem(`note-${note.id}`, JSON.stringify(note));
-          if (cardRef.current) rememberCard(note.id, cardRef.current);
-        }}
-        onKeyDown={(e) => {
-          if (
-            drag?.onMoveByKey &&
-            e.altKey &&
-            (e.key === "ArrowUp" || e.key === "ArrowDown")
-          ) {
-            e.preventDefault();
-            drag.onMoveByKey(note.id, e.key === "ArrowUp" ? -1 : 1);
-            return;
-          }
-          if (e.key === " " && onPick) {
-            e.preventDefault();
-            onPick(note.id, e.shiftKey);
-          }
-        }}
-      />
-      {onPick && (
-        <button
-          type="button"
-          className="nc-pick"
-          aria-label={t("notesSelectNote", { title: label })}
-          aria-pressed={!!picked}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPick(note.id, e.shiftKey);
-          }}
-        >
-          <Check aria-hidden />
-        </button>
-      )}
-      {shownPictures.length > 0 && (
-        <div className={cn("nc-pics", `n${shownPictures.length}`)}>
-          {shownPictures.map((id, i) => (
-            <div key={id} className="ph">
-              <CardPicture
-                noteId={note.id}
-                attachmentId={id}
-                isWanted={loadPictures}
-              />
-              {i === shownPictures.length - 1 && hiddenCount > 0 && (
-                <span className="more">
-                  {t("notesMoreAttachments", { count: hiddenCount })}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {isList && drag?.listeners && (
-        <span className="nc-grip" aria-hidden>
-          <GripVertical />
-        </span>
-      )}
-      <div className="nc-in">
-        {title && <div className="nc-title">{title}</div>}
-        <NoteBody
-          ref={bodyRef}
-          blocks={blocks}
-          variant="card"
-          maxRows={ROW_LIMIT[layout]}
-        />
-        {isList ? (
-          <div className="nc-row">
-            {tagRow}
-            {footer}
-          </div>
-        ) : (
-          <>
-            {tagRow}
-            {footer}
-          </>
+        className={cn(
+          "nc",
+          picked && "picked",
+          drag?.canDrag && "nc-draggable",
+          drag?.isPlaceholder && "nc-placeholder",
+          drag?.isLifted && "nc-lifted",
         )}
-      </div>
-      {isList && pictureIds.length > 0 && (
-        <div className="nc-thumb">
-          <CardPicture
+        style={isAway ? { height: away } : undefined}
+        onMouseDown={(e) => dragListeners.current?.onMouseDown?.(e)}
+        onTouchStart={(e) => dragListeners.current?.onTouchStart?.(e)}
+      >
+        {drag?.canDrag && (away === "near" || drag.isPlaceholder) && (
+          <DragBinding
             noteId={note.id}
-            attachmentId={pictureIds[0]}
-            isWanted={loadPictures}
+            cardRef={cardRef}
+            listenersRef={dragListeners}
           />
-          {attachmentCount > 1 && (
-            <span className="more">
-              {t("notesMoreAttachments", { count: attachmentCount - 1 })}
-            </span>
-          )}
-        </div>
-      )}
-      {actions && <div className="nc-acts">{actions}</div>}
-    </article>
+        )}
+        <Link
+          href={`/notes/${note.id}`}
+          aria-label={label}
+          // Each prefetch is a request, and a long list looks like a crawler.
+          prefetch={false}
+          draggable={false}
+          aria-keyshortcuts={
+            drag?.onMoveByKey ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+          }
+          className="nc-link absolute inset-0 z-1 rounded-[inherit] outline-none"
+          onClick={(e) => {
+            if (picking || e.metaKey || e.ctrlKey || e.shiftKey) {
+              e.preventDefault();
+              window.getSelection()?.removeAllRanges();
+              onPick?.(note.id, e.shiftKey);
+              return;
+            }
+            sessionStorage.setItem(`note-${note.id}`, JSON.stringify(note));
+            if (cardRef.current) rememberCard(note.id, cardRef.current);
+          }}
+          onKeyDown={(e) => {
+            if (
+              drag?.onMoveByKey &&
+              e.altKey &&
+              (e.key === "ArrowUp" || e.key === "ArrowDown")
+            ) {
+              e.preventDefault();
+              drag.onMoveByKey(note.id, e.key === "ArrowUp" ? -1 : 1);
+              return;
+            }
+            if (e.key === " " && onPick) {
+              e.preventDefault();
+              onPick(note.id, e.shiftKey);
+            }
+          }}
+        />
+        {!isAway && onPick && (
+          <button
+            type="button"
+            className="nc-pick"
+            aria-label={t("notesSelectNote", { title: label })}
+            aria-pressed={!!picked}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPick(note.id, e.shiftKey);
+            }}
+          >
+            <Check aria-hidden />
+          </button>
+        )}
+        {!isAway && shownPictures.length > 0 && (
+          <div className={cn("nc-pics", `n${shownPictures.length}`)}>
+            {shownPictures.map((id, i) => (
+              <div key={id} className="ph">
+                <CardPicture
+                  noteId={note.id}
+                  attachmentId={id}
+                  isWanted={loadPictures}
+                />
+                {i === shownPictures.length - 1 && hiddenCount > 0 && (
+                  <span className="more">
+                    {t("notesMoreAttachments", { count: hiddenCount })}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {!isAway && isList && drag?.canDrag && (
+          <span className="nc-grip" aria-hidden>
+            <GripVertical />
+          </span>
+        )}
+        {!isAway && (
+          <div className="nc-in">
+            {title && <div className="nc-title">{title}</div>}
+            <NoteBody
+              ref={bodyRef}
+              blocks={blocks}
+              variant="card"
+              maxRows={ROW_LIMIT[layout]}
+            />
+            {isList ? (
+              <div className="nc-row">
+                {tagRow}
+                {footer}
+              </div>
+            ) : (
+              <>
+                {tagRow}
+                {footer}
+              </>
+            )}
+          </div>
+        )}
+        {!isAway && isList && pictureIds.length > 0 && (
+          <div className="nc-thumb">
+            <CardPicture
+              noteId={note.id}
+              attachmentId={pictureIds[0]}
+              isWanted={loadPictures}
+            />
+            {attachmentCount > 1 && (
+              <span className="more">
+                {t("notesMoreAttachments", { count: attachmentCount - 1 })}
+              </span>
+            )}
+          </div>
+        )}
+        {!isAway && actions && <div className="nc-acts">{actions}</div>}
+      </article>
+    </div>
   );
 });
+
+/**
+ * Registers a card for drag and drop. It draws nothing, and only cards near
+ * the screen have one: dnd-kit renders and measures every registered card on
+ * each step of a drag.
+ */
+function DragBinding({
+  noteId,
+  cardRef,
+  listenersRef,
+}: {
+  noteId: string;
+  cardRef: React.RefObject<HTMLElement | null>;
+  listenersRef: React.RefObject<DraggableSyntheticListeners>;
+}) {
+  const { setNodeRef, listeners } = useSortable({ id: noteId });
+  // Not a layout effect: a child's runs before the card's own ref is set.
+  React.useEffect(() => {
+    setNodeRef(cardRef.current);
+    return () => setNodeRef(null);
+  }, [setNodeRef, cardRef]);
+  React.useLayoutEffect(() => {
+    listenersRef.current = listeners;
+    return () => {
+      listenersRef.current = undefined;
+    };
+  }, [listeners, listenersRef]);
+  return null;
+}
 
 function CardPicture({
   noteId,

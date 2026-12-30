@@ -6,12 +6,11 @@
 }
 .cards.masonry {
   position: relative;
-  height: var(--masonry-height, auto);
 }
 .cards.masonry > * {
   position: absolute;
-  top: var(--masonry-y, 0);
-  left: var(--masonry-x, 0);
+  top: 0;
+  left: 0;
   width: var(--masonry-width, 100%);
 }
 .cards.grid {
@@ -25,6 +24,12 @@
   max-width: 780px;
   width: 100%;
   justify-self: center;
+}
+/* Holds a card's place, so moving cards doesn't touch the cards' own style. */
+.nc-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 .nc {
   position: relative;
@@ -185,9 +190,9 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  background: color-mix(in srgb, var(--note) 82%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* No backdrop blur: every card has this button, and the browser repaints
+     each blur on every frame of a scroll. */
+  background: color-mix(in srgb, var(--note) 92%, transparent);
   box-shadow:
     inset 0 0 0 1.5px var(--note-muted),
     var(--sh-knob);
@@ -316,14 +321,10 @@
   touch-action: manipulation;
   -webkit-touch-callout: none;
 }
-.cards.dragging .nc {
+/* Only on the box: a rule for the cards would restyle all of them when a drag
+   starts. The lifted card stays under the pointer and has its own cursor. */
+.cards.dragging {
   user-select: none;
-}
-@media (hover: hover) {
-  .cards.dragging .nc:hover {
-    transform: none;
-    box-shadow: var(--sh-xs);
-  }
 }
 .nc.nc-placeholder {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
@@ -434,10 +435,6 @@
 }
 .nc-draggable {
   cursor: default;
-}
-.cards.dragging,
-.cards.dragging * {
-  cursor: grabbing;
 }
 .cards.drag-overlay {
   display: block;

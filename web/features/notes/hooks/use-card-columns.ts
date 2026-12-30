@@ -13,6 +13,23 @@ function setVar(el: HTMLElement, name: string, value: number | string) {
     el.style.setProperty(name, text);
 }
 
+type Place = "left" | "top" | "height";
+
+// The box's children are thin slots around the cards. A card has so many
+// computed colors that changing the style of hundreds takes over 100 ms.
+function place(el: HTMLElement, name: Place, value: number | null) {
+  const text = value === null ? "" : `${value}px`;
+  if (el.style[name] !== text) el.style[name] = text;
+}
+
+function clearPlaces(box: HTMLElement) {
+  place(box, "height", null);
+  for (const card of box.children as HTMLCollectionOf<HTMLElement>) {
+    place(card, "left", null);
+    place(card, "top", null);
+  }
+}
+
 const lengthOf = (style: CSSStyleDeclaration, name: string) =>
   Number.parseFloat(style.getPropertyValue(name)) || 0;
 
@@ -32,10 +49,13 @@ export function pickColumn(columnEnds: number[], tolerance: number): number {
   return columnEnds.findIndex((end) => end <= lowest + tolerance);
 }
 
-const BOXES = ".cards.masonry, .cards.grid";
+const BOXES = ".cards.masonry, .cards.grid, .cards.list";
 
 function layOutCards(box: HTMLElement, slide: boolean) {
   if (!box.isConnected || !box.matches(BOXES)) return;
+  const isMasonry = box.matches(".cards.masonry");
+  if (!isMasonry) clearPlaces(box);
+  if (box.matches(".cards.list")) return;
   const width = box.clientWidth;
   if (!width) return;
   const style = getComputedStyle(box);
@@ -49,7 +69,7 @@ function layOutCards(box: HTMLElement, slide: boolean) {
       lengthOf(style, "--card-max"),
     );
   setVar(box, "--columns", String(count));
-  if (!box.matches(".cards.masonry")) return;
+  if (!isMasonry) return;
   const columnWidth = (width - gap * (count - 1)) / count;
   const hasJumped =
     Math.abs(
@@ -77,10 +97,10 @@ function layOutCards(box: HTMLElement, slide: boolean) {
     return spot;
   });
   cards.forEach((card, index) => {
-    setVar(card, "--masonry-x", spots[index].x);
-    setVar(card, "--masonry-y", spots[index].y);
+    place(card, "left", spots[index].x);
+    place(card, "top", spots[index].y);
   });
-  setVar(box, "--masonry-height", Math.max(0, Math.max(...columnEnds) - gap));
+  place(box, "height", Math.max(0, Math.max(...columnEnds) - gap));
 
   if (!animate || !(changedColumn || hasJumped)) return;
   cards.forEach((card, index) => {
